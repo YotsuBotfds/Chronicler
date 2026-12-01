@@ -1,5 +1,9 @@
 # Chronicler agent guide
 
+Deterministic civilization-history simulation (Python) with an optional Rust/PyO3
+agent runtime and a React viewer; actively developed. Setup and background:
+[README](README.md).
+
 Read [current source and recovery/archive index](docs/RECOVERY.md),
 `docs/CONTINUATION.md` and `docs/DEVELOPMENT.md` before changing code;
 [docs/README.md](docs/README.md) maps the rest of the documentation.
@@ -23,6 +27,8 @@ dated evidence describes the source and platform it actually tested.
 - `chronicler-agents/`: optional Rust/PyO3 agent, ecology and politics runtimes.
 - `viewer/`: React/TypeScript viewer. Synthetic demonstration pages are distinct
   from production data loading and supported features.
+- `tests/`: Python tests (pytest, `pythonpath = ["src"]`); `scripts/`: gates,
+  preflight and CI helpers; `docs/`: current guidance plus dated evidence.
 - Preserve aggregate snapshot/RNG behavior, serialization and historical import
   compatibility. Describe intentional corrections separately from optimizations.
 - Respect accumulator categories (`keep`, `guard`, `guard-action`, `guard-shock`,
@@ -39,7 +45,8 @@ dated evidence describes the source and platform it actually tested.
 Inspect status, remotes, branches and worktrees first. Preserve dirty and
 untracked project source before mutation; work in a fresh clone or isolated
 branch. Do not reset, rebase or overwrite another agent's checkout. Reconcile
-with fetched `main` without force-push. The preserved desktop foundation line
+with fetched `main` without force-push. Work on a branch; never commit to `main`
+directly. The preserved desktop foundation line
 has competing architecture and must be reviewed separately, not overlaid.
 
 Source-witness fixtures, workflow tests and the native shard manifest pin file
@@ -66,3 +73,25 @@ verify the real compiled submodule/classes, run appropriate Python/Rust tests,
 and retain source/build identities. Full milestone qualification requires its
 documented 200-seed before/after gate. Viewer changes require tests, lint and
 build. Never call an unrun gate complete.
+
+## Commands
+
+From the repo root (sources: `.github/workflows/tests.yml`, `docs/DEVELOPMENT.md`):
+- Install from the lockfile: `uv sync --frozen --python 3.13`
+- Offline Python lane: `python scripts/run_python_oracle_checks.py`
+- Python tests without the native extension: `python -m pytest -q`
+- Rust tests: `cargo test --locked --manifest-path chronicler-agents/Cargo.toml`
+- Refactor preflight: `.venv/bin/python scripts/refactor_preflight.py <paths>`
+  (or `--git-diff origin/main`)
+
+From `viewer/`: `npm ci`, then `npm test -- --maxWorkers=2`, `npm run lint`,
+`npm run build`.
+
+## Memory
+
+- Durable context index: [docs/memory/README.md](docs/memory/README.md)
+- Documentation map: [docs/README.md](docs/README.md) · Milestone ledger:
+  [phase-6-progress.md](docs/superpowers/progress/phase-6-progress.md) ·
+  Plans: `docs/superpowers/plans/`
+- At handoff, record branch, commit, checks run and the first next action at the
+  top of [docs/CONTINUATION.md](docs/CONTINUATION.md), or in the PR description.
