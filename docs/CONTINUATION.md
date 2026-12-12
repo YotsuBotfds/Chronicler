@@ -1,3 +1,15 @@
+# Maintenance · 2026-12-11
+
+On `work/dec11-viewer`, runtime and test changes through `ebc8d001` finish
+bookmark refreshes before reporting a save, guard unmounted views and refresh
+the Viewer, Python and Rust dependencies. The two-worker Viewer run passed
+1,788 tests with two skips. Lint, build, 1,339 Rust tests and 264 Python checks
+against a fresh native extension passed. An argparse formatting difference on
+Python 3.13.12 stopped the local offline run. All 415 cases in that group
+passed on 3.13.18. See [PR #102](https://github.com/YotsuBotfds/Chronicler/pull/102)
+for hosted results. Next, check the default branch run and dependency rescan
+after integration. Simulation qualification and defaults are unchanged.
+
 # Connected World rework — runtime integrated and verified
 
 The focused correctness, causal evaluation and performance rework is implemented,

@@ -8,7 +8,7 @@ Tauri/Bundle v2 roadmap or make any claim about private `b665e198` science.
 
 1. In `viewer/`, install locked dependencies with `npm ci`, then run `npm run dev`.
 2. Choose **Open Existing** and open a local `chronicle_bundle.json`.
-3. Expand **Inspect region history** in Overview, Character, Trade, or Campaign.
+3. Expand **Compare turns and inspect history** in Overview, Character, Trade, or Campaign.
 4. Choose a region, metric, inclusive turn window, and optional event type.
    **Use map selection** adopts a selected region without overriding manual filters.
 5. Read raw values and their JSON pointers in the table. Turn buttons navigate the

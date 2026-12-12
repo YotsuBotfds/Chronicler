@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import served from "../../__fixtures__/featureCatalog.json";
 import type { FeatureSelection } from "../../types";
+import { featureCheckbox as box } from "./featureCheckbox";
 import { FeatureOptions } from "../FeatureOptions";
 
 afterEach(cleanup);
@@ -35,8 +36,6 @@ function Harness({ catalog, surface = "live", onChange = () => {}, unavailable =
 function open() {
   fireEvent.click(screen.getByRole("button", { name: /Experimental features \(off by default\)/ }));
 }
-
-const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
 
 function description(element: HTMLElement): string {
   return element.getAttribute("aria-describedby")!.split(" ")
@@ -303,7 +302,7 @@ describe("FeatureOptions", () => {
     const { rerender } = render(<FeatureOptions catalog={served} surface="batch" selection={{}} onSelectionChange={() => {}}
       world={{ regions: 8 }} />);
     open();
-    const watershed = () => screen.getByRole("checkbox", { name: /Watershed/ }) as HTMLInputElement;
+    const watershed = () => box(/Watershed/);
     expect(watershed().disabled).toBe(true);
     expect(description(watershed())).toMatch(/Unavailable: requires a procedural world/);
     rerender(<FeatureOptions catalog={served} surface="batch" selection={{}} onSelectionChange={() => {}}

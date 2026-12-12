@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import served from "../../__fixtures__/featureCatalog.json";
 import type { LobbyInit, WorldState } from "../../types";
+import { featureCheckbox } from "./featureCheckbox";
 import { BatchPanel } from "../BatchPanel";
 import { SetupLobby } from "../SetupLobby";
 import { AppShell } from "../phase75/AppShell";
@@ -48,7 +49,7 @@ describe("Batch Lab", () => {
     const onStart = batch(vi.fn(), { featureCatalog: catalog });
     openFeatures();
     fireEvent.change(screen.getByRole("combobox", { name: /Agent mode for these runs/ }), { target: { value: "hybrid" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Workshops/ }));
+    fireEvent.click(featureCheckbox(/^Workshops/));
     fireEvent.change(screen.getByRole("combobox", { name: /Workshop mode/ }), { target: { value: "cost_only" } });
     fireEvent.click(screen.getByRole("button", { name: /Run Batch/i }));
     const config = onStart.mock.calls[0][0];
@@ -69,7 +70,7 @@ describe("the legacy setup lobby", () => {
     const onLaunch = vi.fn();
     render(<SetupLobby lobbyInit={LOBBY} onLaunch={onLaunch} starting={false} error={null} />);
     openFeatures();
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Food allocation/ }));
+    fireEvent.click(featureCheckbox(/^Food allocation/));
     fireEvent.click(screen.getByRole("button", { name: /launch/i }));
     expect(onLaunch.mock.calls[0][0].features).toEqual({ food_allocation: true });
   });
@@ -105,8 +106,8 @@ describe("the shell's setup form", () => {
     cleanup();
     const onLaunch = shell();
     openFeatures();
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Grain reserves/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Local budgets/ }));
+    fireEvent.click(featureCheckbox(/^Grain reserves/));
+    fireEvent.click(featureCheckbox(/^Local budgets/));
     fireEvent.change(screen.getByRole("combobox", { name: /Local budget mode/ }), { target: { value: "fixed_shares" } });
     fireEvent.click(screen.getByRole("button", { name: "Run World" }));
     expect(onLaunch.mock.calls[0][0].features).toEqual({
@@ -130,13 +131,13 @@ describe("the shell's setup form", () => {
       />,
     );
     openFeatures();
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Food allocation/ }));
+    fireEvent.click(featureCheckbox(/^Food allocation/));
     const save: Partial<WorldState> = { name: "Saved", turn: 3, civilizations: [], regions: [] };
     fireEvent.drop(screen.getByText("Drop `state.json` or click to browse"),
       { dataTransfer: { files: [new File([JSON.stringify(save)], "state.json")] } });
     expect(await screen.findByText("Resuming from turn 3")).toBeInTheDocument();
     expect(screen.getByRole("note").textContent).toMatch(/apply to new worlds only/);
-    expect((screen.getByRole("checkbox", { name: /^Food allocation/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(featureCheckbox(/^Food allocation/).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Run World" }));
     expect("features" in onLaunch.mock.calls[0][0]).toBe(false);
   });
