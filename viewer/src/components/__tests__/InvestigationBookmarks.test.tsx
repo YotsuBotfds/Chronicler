@@ -11,7 +11,7 @@ const saved: InvestigationBookmark = { world: { sha256: "a".repeat(64), filename
 const seed = () => localStorage.setItem(INVESTIGATION_BOOKMARKS_KEY, JSON.stringify({ version: 1, bookmarks: [saved] }));
 let db: ReturnType<typeof bookmarkIdbStub>;
 beforeEach(() => { localStorage.clear(); db = bookmarkIdbStub(); vi.stubGlobal("indexedDB", db.factory); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear(); });
 
 describe("Investigation bookmarks", () => {
   it("keeps the observed baseline and draft after a storage notification until explicit conflict review", async () => {
@@ -75,6 +75,7 @@ describe("Investigation bookmarks", () => {
     expect(screen.getByText(/The loaded file differs; your current world is kept/)).toBeInTheDocument();
     expect(restore).not.toHaveBeenCalled();
     view.rerender(<InvestigationBookmarks {...props} artifactIdentity={identity} />);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Private bookmark note" })).toBeEnabled());
     expect(screen.getByRole("textbox", { name: "Private bookmark note" })).toHaveValue("Unsaved draft");
     expect(screen.getByRole("button", { name: /Restore bookmark:/ })).toBeEnabled();
   });
@@ -85,7 +86,12 @@ describe("Investigation bookmarks", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("version is unsupported"));
     expect(screen.getByRole("button", { name: "Save current investigation" })).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "Private bookmark note" }), { target: { value: "Retain this draft" } });
+    vi.stubGlobal("indexedDB", undefined);
     fireEvent.click(screen.getByRole("button", { name: "Retry reading bookmarks" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("unavailable or blocked"));
+    vi.stubGlobal("indexedDB", db.factory);
+    fireEvent.click(screen.getByRole("button", { name: "Retry reading bookmarks" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("version is unsupported"));
     expect(localStorage.getItem(INVESTIGATION_BOOKMARKS_KEY)).toBe(raw);
     expect(screen.getByRole("textbox", { name: "Private bookmark note" })).toHaveValue("Retain this draft");
   });
@@ -102,8 +108,22 @@ describe("Investigation bookmarks", () => {
     expect(screen.getByRole("heading", { name: "Saved locally (1/50)" })).toBeInTheDocument();
     expect(localStorage.getItem(INVESTIGATION_BOOKMARKS_KEY)).toBe(before);
   });
-  it("does not invent persisted identity for live/in-memory worlds or store raw bundle state", () => {
+  it("does not start a refresh after a pending save fails on a closed panel", async () => {
+    const view = render(<InvestigationBookmarks artifactIdentity={identity} currentTurn={8} target={target} onRestore={vi.fn()} />);
+    const save = screen.getByRole("button", { name: "Save current investigation" });
+    await waitFor(() => expect(save).toBeEnabled());
+    db.failWrites(true);
+    const open = vi.spyOn(db.factory, "open");
+    vi.useFakeTimers();
+    fireEvent.click(save);
+    expect(save).toBeDisabled();
+    view.unmount();
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+  it("does not invent persisted identity for live/in-memory worlds or store raw bundle state", async () => {
     render(<InvestigationBookmarks artifactIdentity={{ ...identity, sha256: null }} currentTurn={4} target={target} onRestore={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Saved locally (0/50)" });
     expect(screen.getByText(/live or in-memory worlds without a portable artifact identity are unsupported/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Private bookmark note" })).toHaveAttribute("maxlength", "1000");
     expect(screen.getByRole("button", { name: "Save current investigation" })).toBeDisabled();

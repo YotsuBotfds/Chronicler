@@ -31,6 +31,7 @@ export function InvestigationBookmarks({ artifactIdentity, currentTurn, target =
   const firstLoad = useRef(true);
   const edited = useRef(false);
   const activeKey = useRef(currentKey);
+  const mounted = useRef(false);
   useEffect(() => {
     let active = true;
     activeKey.current = currentKey;
@@ -44,21 +45,26 @@ export function InvestigationBookmarks({ artifactIdentity, currentTurn, target =
     return () => { active = false; };
   }, [currentKey]);
   useEffect(() => {
-    const refresh = () => { void load().then(setStored); };
+    mounted.current = true;
+    const refresh = () => { void load().then((latest) => { if (mounted.current) setStored(latest); }); };
     const storage = (event: StorageEvent) => { if (event.key === INVESTIGATION_BOOKMARKS_KEY || event.key === null) refresh(); };
     window.addEventListener("storage", storage);
     let channel: BroadcastChannel | null = null;
     try { channel = new BroadcastChannel(BOOKMARKS_CHANNEL); channel.onmessage = refresh; } catch { /* reload remains available */ }
-    return () => { window.removeEventListener("storage", storage); channel?.close(); };
+    return () => { mounted.current = false; window.removeEventListener("storage", storage); channel?.close(); };
   }, []);
   const save = async () => {
     setSaving(true);
     const result = await saveInvestigationBookmark(browserStorage(), artifactIdentity, target, currentTurn, panel, notes, baseline.current);
+    if (!mounted.current) return;
+    if (result.ok && activeKey.current === currentKey) baseline.current = result.bookmark;
+    // Publish the outcome only once the saved list has caught up, including after a failed write.
+    const latest = await load();
+    if (!mounted.current) return;
+    setStored(latest);
     setSaving(false);
-    if (!result.ok) { setStatus(result.error); setConflict(result.error.startsWith("This bookmark changed")); setStored(await load()); return; }
-    if (activeKey.current === currentKey) baseline.current = result.bookmark;
-    setConflict(false);
-    setStored(await load());
+    setConflict(!result.ok && result.error.startsWith("This bookmark changed"));
+    if (!result.ok) { setStatus(result.error); return; }
     setStatus(result.updated ? "Existing bookmark updated. Your note remains in the draft." : "Bookmark saved locally. Your note remains in the draft.");
   };
   const restore = (bookmark: InvestigationBookmark) => {
@@ -79,12 +85,12 @@ export function InvestigationBookmarks({ artifactIdentity, currentTurn, target =
     <p>{notes.length}/{MAX_BOOKMARK_NOTE_LENGTH} characters. Notes are private local input and are excluded from reference exports. Unsaved text is retained across target changes and errors; review it before saving.</p>
     <button type="button" onClick={save} disabled={!canSave || saving}>Save current investigation</button>
     {conflict && <button type="button" onClick={async () => {
-      const latest = await load(); setStored(latest);
+      const latest = await load(); if (!mounted.current) return; setStored(latest);
       if (!latest.ok) { setStatus(latest.error); return; }
       baseline.current = latest.bookmarks.find((row) => investigationBookmarkKey(row) === currentKey) ?? null;
       setConflict(false); setStatus("Latest saved bookmark is shown below. Your draft is unchanged; save again to replace it.");
     }}>Review latest saved bookmark</button>}
-    {!stored.ok && <div role="alert"><p>{stored.error}</p><button type="button" onClick={async () => { const latest = await load(); setStored(latest); if (latest.ok) setReadyKey(currentKey); }}>Retry reading bookmarks</button></div>}
+    {!stored.ok && <div role="alert"><p>{stored.error}</p><button type="button" onClick={async () => { const latest = await load(); if (!mounted.current) return; setStored(latest); if (latest.ok) setReadyKey(currentKey); }}>Retry reading bookmarks</button></div>}
     <p role="status">{status}</p>
     <h3>Saved locally ({stored.ok ? stored.bookmarks.length : "unavailable"}/50)</h3>
     {stored.ok && stored.bookmarks.length === 0 && <p>No saved investigations in this browser.</p>}
